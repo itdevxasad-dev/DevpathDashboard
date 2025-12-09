@@ -1,105 +1,156 @@
-// src/Components/Dashboard/DashboardLayout.jsx
 import React, { useState, useEffect } from 'react';
-import { Link, useNavigate, useLocation } from 'react-router-dom';
-import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { fetchUsers, fetchStats } from '../../services/api';
 
-const DashboardLayout = ({ children, title = "Boshqaruv Paneli" }) => {
-  const [darkMode, setDarkMode] = useState(false);
+const DashboardLayout = ({ children, title = 'Dashboard' }) => {
   const [sidebarOpen, setSidebarOpen] = useState(true);
-  const navigate = useNavigate();
+  const [users, setUsers] = useState([]);
+  const [stats, setStats] = useState(null);
+  const [loading, setLoading] = useState(true);
   const location = useLocation();
+  const navigate = useNavigate();
 
   useEffect(() => {
-    const saved = localStorage.getItem('darkMode');
-    if (saved === 'true') setDarkMode(true);
+    const fetchData = async () => {
+      try {
+        const [usersData, statsData] = await Promise.all([
+          fetchUsers(),
+          fetchStats()
+        ]);
+        setUsers(usersData.data || []);
+        setStats(statsData.data || {});
+      } catch (error) {
+        console.error('Error fetching data:', error);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchData();
+    const interval = setInterval(fetchData, 10000);
+    return () => clearInterval(interval);
   }, []);
 
-  useEffect(() => {
-    document.body.classList.toggle('dark-mode', darkMode);
-    localStorage.setItem('darkMode', darkMode);
-  }, [darkMode]);
-
-  const students = JSON.parse(localStorage.getItem('students') || '[]').length;
-  const data = [
-    { name: 'Yan', students: 40 }, { name: 'Fev', students: 55 },
-    { name: 'Mar', students: 70 }, { name: 'Apr', students: 90 },
-    { name: 'May', students: 110 }, { name: 'Iyun', students: 127 },
+  const menuItems = [
+    { id: 'dashboard', label: 'Boshqaruv', path: '/', icon: '' },
+    { id: 'students', label: 'Oquvchilar', path: '/students', icon: '' },
+    { id: 'courses', label: 'Video Darslar', path: '/courses', icon: '' },
+    { id: 'settings', label: 'Sozlamalar', path: '/settings', icon: '' }
   ];
 
-  return (
-    <div className={`container ${sidebarOpen ? '' : 'collapsed'}`}>
-      {/* Mobile menu */}
-      <button className="toggle-sidebar" onClick={() => setSidebarOpen(!sidebarOpen)}>
-        Menu
-      </button>
+  const isActive = (path) => location.pathname === path;
 
+  const containerStyle = {
+    display: 'flex',
+    minHeight: '100vh',
+    background: '#f8fafc'
+  };
+
+  const sidebarStyle = {
+    width: sidebarOpen ? '280px' : '80px',
+    background: 'linear-gradient(180deg, #1e293b 0%, #0f172a 100%)',
+    color: 'white',
+    padding: '2rem 1rem',
+    transition: 'width 0.3s ease',
+    position: 'fixed',
+    height: '100vh',
+    overflowY: 'auto',
+    boxShadow: '0 4px 12px rgba(0,0,0,0.2)'
+  };
+
+  const mainContentStyle = {
+    marginLeft: sidebarOpen ? '280px' : '80px',
+    flex: 1,
+    transition: 'margin-left 0.3s ease'
+  };
+
+  const headerStyle = {
+    background: 'white',
+    padding: '1.5rem 2rem',
+    boxShadow: '0 1px 3px rgba(0,0,0,0.1)',
+    display: 'flex',
+    justifyContent: 'space-between',
+    alignItems: 'center'
+  };
+
+  const contentStyle = {
+    padding: '2rem'
+  };
+
+  const toggleButtonStyle = {
+    background: '#667eea',
+    color: 'white',
+    border: 'none',
+    padding: '0.5rem 1rem',
+    borderRadius: '8px',
+    cursor: 'pointer',
+    fontSize: '0.9rem',
+    fontWeight: '600'
+  };
+
+  const menuItemStyle = (active) => ({
+    padding: '1rem',
+    marginBottom: '0.5rem',
+    borderRadius: '8px',
+    cursor: 'pointer',
+    display: 'flex',
+    alignItems: 'center',
+    gap: '1rem',
+    background: active ? 'rgba(102, 126, 234, 0.2)' : 'transparent',
+    borderLeft: active ? '3px solid #667eea' : 'none',
+    color: active ? '#667eea' : '#cbd5e1',
+    transition: 'all 0.2s ease',
+    whiteSpace: 'nowrap'
+  });
+
+  const logoStyle = {
+    fontSize: '1.5rem',
+    fontWeight: 'bold',
+    marginBottom: '2rem',
+    color: '#667eea',
+    display: 'flex',
+    alignItems: 'center',
+    gap: '0.5rem'
+  };
+
+  return (
+    <div style={containerStyle}>
       {/* Sidebar */}
-      <aside className={`sidebar ${sidebarOpen ? 'open' : ''} ${sidebarOpen ? '' : 'collapsed'}`}>
-        <div className="logo">
-          <span>DevPath</span>
+      <div style={sidebarStyle}>
+        <div style={logoStyle}>
+          <span></span>
+          {sidebarOpen && <span>DevPath</span>}
         </div>
+
         <nav>
-          <Link to="/" className={location.pathname === '/' ? 'active' : ''}>
-            <span>Dashboard</span>
-          </Link>
-          <Link to="/courses" className={location.pathname === '/courses' ? 'active' : ''}>
-            <span>Video Kurslar</span>
-          </Link>
-          <Link to="/students" className={location.pathname === '/students' ? 'active' : ''}>
-            <span>O'quvchilar</span>
-          </Link>
-          <Link to="/status" className={location.pathname === '/status' ? 'active' : ''}>
-            <span>Statistika</span>
-          </Link>
-          <Link to="/settings" className={location.pathname === '/settings' ? 'active' : ''}>
-            <span>Sozlamalar</span>
-          </Link>
+          {menuItems.map(item => (
+            <div
+              key={item.id}
+              style={menuItemStyle(isActive(item.path))}
+              onClick={() => navigate(item.path)}
+            >
+              <span style={{ fontSize: '1.5rem' }}>{item.icon}</span>
+              {sidebarOpen && <span>{item.label}</span>}
+            </div>
+          ))}
         </nav>
-      </aside>
+      </div>
 
       {/* Main Content */}
-      <main className={`main-content ${sidebarOpen ? '' : 'collapsed'}`}>
-        <header>
-          <div>
-            <h1>{title}</h1>
-            {location.pathname !== '/' && (
-              <button onClick={() => navigate('/')} className="btn-back">
-                Bosh sahifaga qaytish
-              </button>
-            )}
-          </div>
-          <button className="dark-toggle" onClick={() => setDarkMode(!darkMode)}>
-            {darkMode ? 'Sun' : 'Moon'}
+      <div style={mainContentStyle}>
+        {/* Header */}
+        <div style={headerStyle}>
+          <h1 style={{ margin: 0, fontSize: '1.5rem', color: '#1a202c' }}>{title}</h1>
+          <button style={toggleButtonStyle} onClick={() => setSidebarOpen(!sidebarOpen)}>
+            {sidebarOpen ? ' Yopish' : 'Ochish '}
           </button>
-        </header>
+        </div>
 
-        {/* Dashboard uchun grafik */}
-        {location.pathname === '/' && (
-          <>
-            <div className="stats-grid">
-              <div className="stat-card"><h3>O'quvchilar</h3><p>{students}</p></div>
-              <div className="stat-card"><h3>Kurslar</h3><p>8</p></div>
-              <div className="stat-card"><h3>Aktivlik</h3><p>94%</p></div>
-            </div>
-            <div className="stat-card" style={{ height: '300px', padding: '1rem' }}>
-              <h3>O'quvchilar o'sishi</h3>
-              <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={data}>
-                  <XAxis dataKey="name" />
-                  <YAxis />
-                  <Tooltip />
-                  <Line type="monotone" dataKey="students" stroke="#3b82f6" strokeWidth={3} />
-                </LineChart>
-              </ResponsiveContainer>
-            </div>
-          </>
-        )}
-
-        {/* Boshqa sahifalar uchun content — BU YERDA children o‘tkaziladi */}
-        <div className="page-content">
+        {/* Page Content */}
+        <div style={contentStyle}>
           {children}
         </div>
-      </main>
+      </div>
     </div>
   );
 };
